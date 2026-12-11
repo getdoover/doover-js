@@ -26,6 +26,7 @@ export { mergeConnectionHistory, mergeMessageCounts, segmentsByAgent, segmentsFo
 export type {
   ConnectionHistoryParams,
   MultiAgentMessageCountsParams,
+  AgentInfo,
   AgentTokenState,
   AgentTokenPolicy,
   TokenPolicyField,
