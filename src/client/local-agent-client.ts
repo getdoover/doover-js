@@ -249,6 +249,7 @@ export class LocalAgentClient implements DataClient {
 
 const METHOD_TO_CAPABILITY: Record<string, Capability> = {
   "agents.listAgents": "agents.list",
+  "agents.getAgent": "agents.get",
   "agents.getMultiAgentMessages": "agents.multiAgentMessages",
   "agents.getMultiAgentAggregates": "agents.multiAgentAggregates",
   "agents.getMultiAgentConnectionHistory": "agents.multiAgentConnectionHistory",

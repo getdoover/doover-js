@@ -9,6 +9,7 @@
 export type Capability =
   // agents
   | "agents.list"
+  | "agents.get" // getAgent
   | "agents.multiAgentMessages"
   | "agents.multiAgentAggregates"
   | "agents.multiAgentConnectionHistory" // getMultiAgentConnectionHistory, getAllConnectionHistory
@@ -58,6 +59,7 @@ export type Capability =
 
 export const ALL_CAPABILITIES: readonly Capability[] = [
   "agents.list",
+  "agents.get",
   "agents.multiAgentMessages",
   "agents.multiAgentAggregates",
   "agents.multiAgentConnectionHistory",

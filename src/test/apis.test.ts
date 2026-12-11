@@ -27,6 +27,15 @@ function setupRest(responseFactory?: Parameters<typeof createFetchMock>[0]) {
 }
 
 describe("API clients", () => {
+  it("gets one agent with its organisation", async () => {
+    const { rest, fetchMock } = setupRest(() =>
+      createJsonResponse({ id: "a1", organisation_id: "o1", name: "pump", display_name: "Pump", archived: false }),
+    );
+    const agent = await new AgentsApi(rest).getAgent("a1");
+    expect(fetchMock.getCall(0).args[0]).to.equal("https://api.example.com/agents/a1");
+    expect(agent.organisation_id).to.equal("o1");
+  });
+
   it("covers agents batch methods", async () => {
     const id = generateSnowflakeIdAtTime(new Date("2026-01-01T00:00:00Z"));
     const { rest, fetchMock } = setupRest((url) => {

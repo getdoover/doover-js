@@ -99,6 +99,16 @@ export interface ResourcePermission {
   permission: string;
 }
 
+/** One agent, as doover-data's `GET /agents/{id}` returns it. */
+export interface AgentInfo {
+  id: string;
+  /** The organisation that owns it. */
+  organisation_id: string;
+  name: string;
+  display_name: string;
+  archived: boolean;
+}
+
 export interface AdhocTokenResponse {
   /** Shown once. Not retrievable afterwards. */
   token: string;
@@ -580,6 +590,11 @@ export class AgentsApi {
    */
   getTokenState(agentId: string): Promise<AgentTokenState> {
     return this.rest.get<AgentTokenState>(`/agents/${agentId}/token_state`);
+  }
+
+  /** One agent, with the organisation that owns it. Needs read access to the agent. */
+  getAgent(agentId: string): Promise<AgentInfo> {
+    return this.rest.get<AgentInfo>(`/agents/${agentId}`);
   }
 
   /**

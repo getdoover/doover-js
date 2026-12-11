@@ -715,6 +715,7 @@ export class MultiplexClient implements DataClient {
         const responses = await Promise.all(members.map((m) => (m.client.agents.getMultiAgentMessageCounts as (...a: unknown[]) => Promise<MessageCountsResponse>)(...args)));
         return mergeMessageCounts(responses) as never;
       },
+      getAgent: self.makeFanoutFirst("agents.getAgent", "agents.get") as never,
       getTokenState: self.makeFanoutFirst("agents.getTokenState", "agents.tokenRead") as never,
       setTokenPolicy: self.routedWrite("agents.setTokenPolicy", "agents.tokenManage") as never,
       setAuthLock: self.routedWrite("agents.setAuthLock", "agents.tokenManage") as never,
