@@ -36,6 +36,20 @@ describe("API clients", () => {
     expect(agent.organisation_id).to.equal("o1");
   });
 
+  it("creates a short API key only when asked", async () => {
+    const { rest, fetchMock } = setupRest(() =>
+      createJsonResponse({ id: "k1", agent_id: "a1", kind: "api_key", name: "FTP", short: true, key: "Ab3xK9mQ2pLw" }),
+    );
+    const agents = new AgentsApi(rest);
+    const created = await agents.createApiKey("a1", "FTP", { short: true });
+    expect(fetchMock.getCall(0).args[0]).to.equal("https://api.example.com/agents/a1/credentials");
+    expect(JSON.parse(fetchMock.getCall(0).args[1].body)).to.include({ kind: "api_key", short: true });
+    expect(created.short).to.equal(true);
+
+    await agents.createApiKey("a1", "FTP");
+    expect(JSON.parse(fetchMock.getCall(1).args[1].body)).to.not.have.property("short");
+  });
+
   it("covers agents batch methods", async () => {
     const id = generateSnowflakeIdAtTime(new Date("2026-01-01T00:00:00Z"));
     const { rest, fetchMock } = setupRest((url) => {
