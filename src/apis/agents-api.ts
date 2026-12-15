@@ -166,6 +166,12 @@ export interface AgentCredential {
   expires_ms?: number | null;
   /** For an enrolment code: the device key it enrolled, once used. */
   enrolled_key?: string | null;
+  /**
+   * A short API key: 12 characters, accepted only next to its agent's id
+   * (an FTP, SFTP or MQTT username, HTTP Basic, or a `client_credentials`
+   * client id). Absent on older data.
+   */
+  short?: boolean;
 }
 
 export interface CreatedCredential extends AgentCredential {
@@ -726,17 +732,27 @@ export class AgentsApi {
    *
    * `restriction` narrows it (read-only, chosen agents) and `expiresMs` ends
    * it; both only ever take access away from what the agent has.
+   *
+   * `short` makes a 12-character key instead, for equipment that caps
+   * password length. It carries no id, so it only works next to the agent's
+   * id: as the password with the agent id as username (FTP, SFTP, MQTT,
+   * `Authorization: Basic`), or as the `client_credentials` secret.
    */
   createApiKey(
     agentId: string,
     name: string,
-    options: { restriction?: KeyRestriction; expiresMs?: number } = {},
+    options: {
+      restriction?: KeyRestriction;
+      expiresMs?: number;
+      short?: boolean;
+    } = {},
   ): Promise<CreatedCredential> {
     return this.rest.post<CreatedCredential>(`/agents/${agentId}/credentials`, {
       kind: "api_key",
       name,
       restriction: options.restriction,
       expires_ms: options.expiresMs,
+      short: options.short || undefined,
     });
   }
 

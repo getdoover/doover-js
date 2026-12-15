@@ -76,11 +76,17 @@ export function useCreateApiKey(agentId: string | undefined) {
     agentId,
     (
       id,
-      vars: { name: string; restriction?: KeyRestriction; expiresMs?: number },
+      vars: {
+        name: string;
+        restriction?: KeyRestriction;
+        expiresMs?: number;
+        short?: boolean;
+      },
     ) =>
       client.agents.createApiKey(id, vars.name, {
         restriction: vars.restriction,
         expiresMs: vars.expiresMs,
+        short: vars.short,
       }),
   );
 }
