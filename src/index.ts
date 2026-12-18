@@ -157,6 +157,7 @@ export {
   addTimestampToMessage,
   extractSnowflakeId,
   generateSnowflakeIdAtTime,
+  snowflakeTimestamp,
 } from "./utils/snowflake.js";
 
 export { browserNetworkStatus, createNetworkStatusStore } from "./client/network-status.js";

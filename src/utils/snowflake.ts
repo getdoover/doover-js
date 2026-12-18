@@ -1,27 +1,42 @@
-/** Doover's snowflake epoch: 2025-01-01T00:00:00Z. Nothing predates it. */
+/** Doover's snowflake epoch: 2025-01-01T00:00:00Z. */
 const SNOWFLAKE_EPOCH_MS = 1735689600000;
 
 /**
- * Snowflake id for a point in time, floored at the epoch.
- *
- * Ids are unsigned, so a pre-epoch time has no id to generate. Returning the
- * negative arithmetic result produced a value the API rejects outright
- * ("expected a snowflake id value"), failing the whole request; `0` is the
- * oldest addressable id, which is what a caller reaching further back wants.
+ * Messages dated before 2025-01-02 have ids `LEGACY_BASE + (unixMs << 5 | sequence)`:
+ * always 14 digits, and below every current-format id.
+ */
+const LEGACY_BASE = 10n ** 13n;
+const LEGACY_END = 10n ** 14n;
+const LEGACY_BEFORE_MS = SNOWFLAKE_EPOCH_MS + 86_400_000;
+
+/** Unix ms a snowflake id encodes, in either layout. */
+export function snowflakeTimestamp(id: bigint | string): number {
+  const big = BigInt(id);
+  if (big >= LEGACY_BASE && big < LEGACY_END) {
+    return Number((big - LEGACY_BASE) >> 5n);
+  }
+  return Number((big >> 22n) + BigInt(SNOWFLAKE_EPOCH_MS));
+}
+
+/**
+ * Lowest snowflake id at a point in time. Ids are unsigned, so times before
+ * 1970 clamp to the oldest id.
  */
 export function generateSnowflakeIdAtTime(time: { valueOf(): number }) {
-  const offsetMs = time.valueOf() - SNOWFLAKE_EPOCH_MS;
-  if (Number.isNaN(offsetMs)) {
+  const ms = time.valueOf();
+  if (Number.isNaN(ms)) {
     throw new TypeError("generateSnowflakeIdAtTime received an invalid time");
   }
-  const bigId = BigInt(Math.max(0, offsetMs)) << 22n;
-  return bigId.toString();
+  const unixMs = Math.max(0, Math.floor(ms));
+  if (unixMs < LEGACY_BEFORE_MS) {
+    return (LEGACY_BASE + (BigInt(unixMs) << 5n)).toString();
+  }
+  return (BigInt(unixMs - SNOWFLAKE_EPOCH_MS) << 22n).toString();
 }
 
 export function extractSnowflakeId(id: string) {
-  const offset = 1735689600000n;
   return {
-    timestamp: Number((BigInt(id) >> 22n) + offset),
+    timestamp: snowflakeTimestamp(id),
     machineId: Number((BigInt(id) >> 12n) & 1023n),
     sequence: Number(BigInt(id) & 4095n),
   };
