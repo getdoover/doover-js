@@ -5,13 +5,14 @@ export type SecretKind = "password" | "token" | "key" | "other";
 export interface Secret {
   agent_id: string;
   name: string;
-  description: string;
+  description: string | null;
   kind: SecretKind;
   version: number;
   disabled: boolean;
   created_by: string | null;
-  created_at: string;
-  updated_at: string;
+  /** Unix ms. */
+  created_at: number;
+  updated_at: number;
 }
 
 export interface CreateSecretInput {
