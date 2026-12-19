@@ -9,6 +9,7 @@ import type { MessagesApi } from "../apis/messages-api.js";
 import type { NotificationsApi } from "../apis/notifications-api.js";
 import type { PermissionsApi } from "../apis/permissions-api.js";
 import type { ProcessorsApi } from "../apis/processors-api.js";
+import type { SecretsApi } from "../apis/secrets-api.js";
 import type { TurnApi } from "../apis/turn-api.js";
 import type { UsersApi } from "../apis/users-api.js";
 import type { GatewayClient } from "../gateway/gateway-client.js";
@@ -29,6 +30,7 @@ export type MessagesApiLike = Pick<MessagesApi, keyof MessagesApi>;
 export type NotificationsApiLike = Pick<NotificationsApi, keyof NotificationsApi>;
 export type PermissionsApiLike = Pick<PermissionsApi, keyof PermissionsApi>;
 export type ProcessorsApiLike = Pick<ProcessorsApi, keyof ProcessorsApi>;
+export type SecretsApiLike = Pick<SecretsApi, keyof SecretsApi>;
 export type TurnApiLike = Pick<TurnApi, keyof TurnApi>;
 export type UsersApiLike = Pick<UsersApi, keyof UsersApi>;
 export type GatewayClientLike = Pick<GatewayClient, keyof GatewayClient>;
@@ -90,6 +92,8 @@ export interface DataClient {
   readonly notifications: NotificationsApiLike;
   readonly permissions: PermissionsApiLike;
   readonly processors: ProcessorsApiLike;
+  /** Cloud only (`DooverClient`). */
+  readonly secrets?: SecretsApiLike;
   readonly turn: TurnApiLike;
   readonly users: UsersApiLike;
   readonly gateway: GatewayClientLike;

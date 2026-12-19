@@ -11,6 +11,7 @@ import { NotificationsApi } from "../apis/notifications-api.js";
 import { OrganisationsApi } from "../apis/organisations-api.js";
 import { PermissionsApi } from "../apis/permissions-api.js";
 import { ProcessorsApi } from "../apis/processors-api.js";
+import { SecretsApi } from "../apis/secrets-api.js";
 import { TurnApi } from "../apis/turn-api.js";
 import { UsersApi } from "../apis/users-api.js";
 import { buildAuth } from "../auth/build-auth.js";
@@ -61,6 +62,7 @@ export class DooverClient implements DataClient {
   readonly organisations: OrganisationsApi;
   readonly permissions: PermissionsApiLike;
   readonly processors: ProcessorsApiLike;
+  readonly secrets: SecretsApi;
   readonly turn: TurnApiLike;
   readonly agents: AgentsApiLike;
   readonly gateway: GatewayClientLike;
@@ -131,6 +133,8 @@ export class DooverClient implements DataClient {
     this.organisations = wrapSubclient(new OrganisationsApi(this.rest, config.controlApiUrl), "organisations", stamper) as OrganisationsApi;
     this.permissions = wrapSubclient(new PermissionsApi(this.rest), "permissions", stamper) as unknown as PermissionsApiLike;
     this.processors = wrapSubclient(new ProcessorsApi(this.rest), "processors", stamper) as unknown as ProcessorsApiLike;
+    // Not wrapped: provenance would copy request args (secret values) onto results.
+    this.secrets = new SecretsApi(this.rest, config.controlApiUrl);
     this.turn = wrapSubclient(new TurnApi(this.rest), "turn", stamper) as unknown as TurnApiLike;
     this.agents = wrapSubclient(new AgentsApi(this.rest, config.controlApiUrl), "agents", stamper) as unknown as AgentsApiLike;
 
