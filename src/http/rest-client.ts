@@ -273,15 +273,22 @@ export class RestClient {
       ? new URL(path)
       : new URL(`${normalizedBase}${normalizedPath}`);
     if (query) {
+      // Mutating URL.searchParams rewrites the URL on every append. Batch
+      // the changes, leaving an existing query untouched if there are none.
+      let params: URLSearchParams | undefined;
+      const edit = () => (params ??= new URLSearchParams(finalUrl.search));
       for (const [key, value] of Object.entries(query as Record<string, QueryValue>)) {
         if (value === undefined || value === null) {
           continue;
         }
         if (Array.isArray(value)) {
-          value.forEach((item) => finalUrl.searchParams.append(key, String(item)));
+          value.forEach((item) => edit().append(key, String(item)));
         } else {
-          finalUrl.searchParams.set(key, String(value));
+          edit().set(key, String(value));
         }
+      }
+      if (params) {
+        finalUrl.search = params.toString();
       }
     }
     return finalUrl.toString();

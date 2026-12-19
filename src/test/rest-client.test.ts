@@ -77,6 +77,41 @@ describe("RestClient", () => {
     expect(headers.get("X-Doover-Assume")).to.equal("user-2");
   });
 
+  it("appends batch parameters in order and replaces existing scalar keys", async () => {
+    const fetchMock = createFetchMock();
+    const client = new RestClient({
+      dataRestUrl: "https://api.example.com",
+      controlApiUrl: "https://control.example.com",
+      dataWssUrl: "wss://ws.example.com",
+      fetchImpl: fetchMock as typeof fetch,
+    });
+
+    await client.get("/items?q=old&flag&q=earlier&id=a%20b#end", {
+      id: ["a+b", "a&b", "a+b"],
+      q: "space ?",
+      active: false,
+      limit: 0,
+    });
+
+    expect(fetchMock.getCall(0).args[0]).to.equal(
+      "https://api.example.com/items?q=space+%3F&flag=&id=a+b&id=a%2Bb&id=a%26b&id=a%2Bb&active=false&limit=0#end",
+    );
+  });
+
+  it("preserves the original URL when every query value is skipped", async () => {
+    const fetchMock = createFetchMock();
+    const client = new RestClient({
+      dataRestUrl: "https://api.example.com",
+      controlApiUrl: "https://control.example.com",
+      dataWssUrl: "wss://ws.example.com",
+      fetchImpl: fetchMock as typeof fetch,
+    });
+
+    const url = "https://example.com/items?flag&name=two%20words~#end";
+    await client.get(url, { missing: undefined, ignored: null, id: [] });
+    expect(fetchMock.getCall(0).args[0]).to.equal(url);
+  });
+
   it("can omit the sharing header for specific requests", async () => {
     const fetchMock = createFetchMock();
     const client = new RestClient({
