@@ -134,7 +134,7 @@ export class DooverClient implements DataClient {
     this.permissions = wrapSubclient(new PermissionsApi(this.rest), "permissions", stamper) as unknown as PermissionsApiLike;
     this.processors = wrapSubclient(new ProcessorsApi(this.rest), "processors", stamper) as unknown as ProcessorsApiLike;
     // Not wrapped: provenance would copy request args (secret values) onto results.
-    this.secrets = new SecretsApi(this.rest, config.controlApiUrl);
+    this.secrets = new SecretsApi(this.rest);
     this.turn = wrapSubclient(new TurnApi(this.rest), "turn", stamper) as unknown as TurnApiLike;
     this.agents = wrapSubclient(new AgentsApi(this.rest, config.controlApiUrl), "agents", stamper) as unknown as AgentsApiLike;
 

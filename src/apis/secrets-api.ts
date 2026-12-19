@@ -3,8 +3,8 @@ import type { RestClient } from "../http/rest-client.js";
 export type SecretKind = "password" | "token" | "key" | "other";
 
 export interface Secret {
+  agent_id: string;
   name: string;
-  owner_id: string;
   description: string;
   kind: SecretKind;
   version: number;
@@ -35,7 +35,7 @@ export interface SecretValue {
 
 /** A config value that points at a secret instead of holding it (schema format `doover-secret`). */
 export interface SecretReference {
-  $secret: { agent: string; name: string; version?: number };
+  $secret: { agent: string; name: string };
 }
 
 export function isSecretReference(value: unknown): value is SecretReference {
@@ -45,56 +45,39 @@ export function isSecretReference(value: unknown): value is SecretReference {
   return typeof ref?.agent === "string" && typeof ref.name === "string";
 }
 
-/** Secret metadata lives on the control API; values are read from the data API (audit-logged). */
 export class SecretsApi {
-  constructor(
-    private readonly rest: RestClient,
-    private readonly controlApiUrl?: string,
-  ) {}
+  constructor(private readonly rest: RestClient) {}
 
   listSecrets(agentId: string): Promise<Secret[]> {
-    return this.rest.get<Secret[]>(`/agents/${agentId}/secrets/`, undefined, this.controlApiUrl);
+    return this.rest.get<Secret[]>(`/agents/${agentId}/secrets`);
   }
 
   getSecret(agentId: string, name: string): Promise<Secret> {
-    return this.rest.get<Secret>(
-      `/agents/${agentId}/secrets/${encodeURIComponent(name)}/`,
-      undefined,
-      this.controlApiUrl,
-    );
+    return this.rest.get<Secret>(secretPath(agentId, name));
   }
 
   createSecret(agentId: string, input: CreateSecretInput): Promise<Secret> {
-    return this.rest.post<Secret>(
-      `/agents/${agentId}/secrets/`,
-      { kind: "other", description: "", ...input },
-      undefined,
-      this.controlApiUrl,
-    );
+    return this.rest.post<Secret>(`/agents/${agentId}/secrets`, input);
   }
 
   updateSecret(agentId: string, name: string, input: UpdateSecretInput): Promise<Secret> {
-    return this.rest.patch<Secret>(
-      `/agents/${agentId}/secrets/${encodeURIComponent(name)}/`,
-      input,
-      undefined,
-      this.controlApiUrl,
-    );
+    return this.rest.patch<Secret>(secretPath(agentId, name), input);
   }
 
+  /** Store a new value as the next version. */
   rotateSecret(agentId: string, name: string, value: string): Promise<Secret> {
-    return this.rest.post<Secret>(
-      `/agents/${agentId}/secrets/${encodeURIComponent(name)}/rotate/`,
-      { value },
-      undefined,
-      this.controlApiUrl,
-    );
+    return this.rest.put<Secret>(`${secretPath(agentId, name)}/value`, { value });
   }
 
+  /** Audit-logged on the server. */
   readSecretValue(agentId: string, name: string, version?: number): Promise<SecretValue> {
     return this.rest.get<SecretValue>(
-      `/agents/${agentId}/secrets/${encodeURIComponent(name)}`,
+      `${secretPath(agentId, name)}/value`,
       version === undefined ? undefined : { version },
     );
   }
+}
+
+function secretPath(agentId: string, name: string) {
+  return `/agents/${agentId}/secrets/${encodeURIComponent(name)}`;
 }
