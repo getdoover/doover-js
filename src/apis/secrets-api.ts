@@ -71,11 +71,8 @@ export class SecretsApi {
   }
 
   /** Audit-logged on the server. */
-  readSecretValue(agentId: string, name: string, version?: number): Promise<SecretValue> {
-    return this.rest.get<SecretValue>(
-      `${secretPath(agentId, name)}/value`,
-      version === undefined ? undefined : { version },
-    );
+  readSecretValue(agentId: string, name: string): Promise<SecretValue> {
+    return this.rest.get<SecretValue>(`${secretPath(agentId, name)}/value`);
   }
 }
 

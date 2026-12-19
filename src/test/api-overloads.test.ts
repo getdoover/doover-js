@@ -423,12 +423,12 @@ describe("SecretsApi", () => {
     await api.createSecret("a1", { name: "ftp pw", value: "s3cret" });
     await api.updateSecret("a1", "ftp pw", { disabled: true });
     await api.rotateSecret("a1", "ftp pw", "n3w");
-    await api.readSecretValue("a1", "ftp pw", 2);
+    await api.readSecretValue("a1", "ftp pw");
     expect(rest.calls).to.deep.equal([
       { method: "post", args: ["/agents/a1/secrets", { name: "ftp pw", value: "s3cret" }] },
       { method: "patch", args: ["/agents/a1/secrets/ftp%20pw", { disabled: true }] },
       { method: "put", args: ["/agents/a1/secrets/ftp%20pw/value", { value: "n3w" }] },
-      { method: "get", args: ["/agents/a1/secrets/ftp%20pw/value", { version: 2 }] },
+      { method: "get", args: ["/agents/a1/secrets/ftp%20pw/value"] },
     ]);
   });
 });
