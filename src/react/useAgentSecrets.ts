@@ -1,0 +1,74 @@
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from "@tanstack/react-query";
+
+import type {
+  CreateSecretInput,
+  Secret,
+  UpdateSecretInput,
+} from "../apis/secrets-api.js";
+import type { DataClient, SecretsApiLike } from "../client/data-client.js";
+import { useDooverClient } from "./context.js";
+
+export function agentSecretsQueryKey(agentId: string | undefined) {
+  return ["doover", "agent", agentId ?? null, "secrets"] as const;
+}
+
+function secretsOf(client: DataClient): SecretsApiLike {
+  if (!client.secrets) throw new Error("This Doover client does not support secrets.");
+  return client.secrets;
+}
+
+/** Secret metadata for an agent (never the values). */
+export function useAgentSecrets(
+  agentId: string | undefined,
+  options?: { enabled?: boolean },
+): UseQueryResult<Secret[]> {
+  const client = useDooverClient();
+  return useQuery({
+    queryKey: agentSecretsQueryKey(agentId),
+    enabled: (options?.enabled ?? true) && Boolean(agentId),
+    queryFn: () => secretsOf(client).listSecrets(agentId as string),
+  });
+}
+
+function useSecretMutation<V>(
+  agentId: string | undefined,
+  mutationFn: (secrets: SecretsApiLike, agentId: string, vars: V) => Promise<Secret>,
+) {
+  const client = useDooverClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: V) => mutationFn(secretsOf(client), agentId as string, vars),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: agentSecretsQueryKey(agentId) });
+    },
+  });
+}
+
+export function useCreateSecret(agentId: string | undefined) {
+  return useSecretMutation(agentId, (s, id, vars: CreateSecretInput) =>
+    s.createSecret(id, vars),
+  );
+}
+
+/** Change a secret's description or disable/enable it. */
+export function useUpdateSecret(agentId: string | undefined) {
+  return useSecretMutation(
+    agentId,
+    (s, id, vars: { name: string } & UpdateSecretInput) => {
+      const { name, ...input } = vars;
+      return s.updateSecret(id, name, input);
+    },
+  );
+}
+
+/** Store a new value as the next version. */
+export function useRotateSecret(agentId: string | undefined) {
+  return useSecretMutation(agentId, (s, id, vars: { name: string; value: string }) =>
+    s.rotateSecret(id, vars.name, vars.value),
+  );
+}

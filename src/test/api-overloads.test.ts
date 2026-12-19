@@ -413,3 +413,36 @@ describe("OrganisationsApi", () => {
     });
   });
 });
+
+import { SecretsApi } from "../apis/secrets-api";
+
+describe("SecretsApi", () => {
+  it("sends metadata calls to control and value reads to data", async () => {
+    const rest = makeRestStub();
+    const api = new SecretsApi(rest, "https://control.example.com");
+    await api.createSecret("a1", { name: "ftp pw", value: "s3cret" });
+    await api.updateSecret("a1", "ftp pw", { disabled: true });
+    await api.rotateSecret("a1", "ftp pw", "n3w");
+    await api.readSecretValue("a1", "ftp pw", 2);
+    expect(rest.calls).to.deep.equal([
+      {
+        method: "post",
+        args: [
+          "/agents/a1/secrets/",
+          { kind: "other", description: "", name: "ftp pw", value: "s3cret" },
+          undefined,
+          "https://control.example.com",
+        ],
+      },
+      {
+        method: "patch",
+        args: ["/agents/a1/secrets/ftp%20pw/", { disabled: true }, undefined, "https://control.example.com"],
+      },
+      {
+        method: "post",
+        args: ["/agents/a1/secrets/ftp%20pw/rotate/", { value: "n3w" }, undefined, "https://control.example.com"],
+      },
+      { method: "get", args: ["/agents/a1/secrets/ftp%20pw", { version: 2 }] },
+    ]);
+  });
+});
