@@ -49,6 +49,15 @@ export { OrganisationsApi } from "./apis/organisations-api.js";
 export type { ListOrganisationsOptions } from "./apis/organisations-api.js";
 export { PermissionsApi } from "./apis/permissions-api.js";
 export { ProcessorsApi } from "./apis/processors-api.js";
+export { SecretsApi, isSecretReference } from "./apis/secrets-api.js";
+export type {
+  Secret,
+  SecretKind,
+  SecretValue,
+  SecretReference,
+  CreateSecretInput,
+  UpdateSecretInput,
+} from "./apis/secrets-api.js";
 export { TurnApi } from "./apis/turn-api.js";
 export { UsersApi } from "./apis/users-api.js";
 
@@ -108,6 +117,7 @@ export type {
   NotificationsApiLike,
   PermissionsApiLike,
   ProcessorsApiLike,
+  SecretsApiLike,
   TurnApiLike,
   UsersApiLike,
   GatewayClientLike,

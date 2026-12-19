@@ -133,6 +133,14 @@ export {
 } from "./useAgentCredentials.js";
 
 export {
+  useAgentSecrets,
+  useCreateSecret,
+  useUpdateSecret,
+  useRotateSecret,
+  agentSecretsQueryKey,
+} from "./useAgentSecrets.js";
+
+export {
   getSharedQueryClient,
   resetSharedQueryClient,
 } from "./sharedQueryClient.js";
