@@ -1,3 +1,4 @@
+import { subscriptionInput } from "../gateway/subscription-input.js";
 import { AgentsApi } from "../apis/agents-api.js";
 import { AggregatesApi, type AggregateMutationParams } from "../apis/aggregates-api.js";
 import { ChannelsApi } from "../apis/channels-api.js";
@@ -154,8 +155,12 @@ export class DooverDataProvider
     messageUpdateCallback?: SubscriptionEntry["messageUpdateCallback"],
   ): Promise<void> {
     const validated = this.requireChannel(identifier);
-    const channel = { agent_id: validated.agentId, name: validated.channelName };
-    const off = this.gateway.subscribeToChannel(channel, {
+    const gateway = this.gateway;
+    const channel = subscriptionInput(gateway, {
+      agent_id: validated.agentId,
+      name: validated.channelName,
+    });
+    const off = gateway.subscribeToChannel(channel, {
       onMessage: (msg) => callback(identifier, msg),
       onAggregate: (agg) => aggregateCallback(identifier, agg),
       onMessageUpdate: messageUpdateCallback

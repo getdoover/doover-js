@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
+import { subscriptionInput } from "../gateway/subscription-input.js";
 import type { Aggregate, JSONValue, MessageStructure } from "../types/common.js";
 import type { ChannelIdentifier } from "../types/viewer.js";
 import { useDooverClient } from "./context.js";
@@ -59,7 +60,9 @@ export function useChannelSubscription(
         return latest.handlers;
       }
     }
-    const off = client.gateway.subscribeToChannel({ agent_id: agentId, name: channelName }, {
+    const gateway = client.gateway;
+    const channel = subscriptionInput(gateway, { agent_id: agentId, name: channelName });
+    const off = gateway.subscribeToChannel(channel, {
       onMessage: (msg) => current()?.onMessage?.(msg),
       onMessageUpdate: (msg, rd) => current()?.onMessageUpdate?.(msg, rd),
       onAggregate: (agg) => current()?.onAggregate?.(agg),

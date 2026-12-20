@@ -1,3 +1,4 @@
+import { registerGateway, claimInput, isSdkStamper } from "./subscription-input.js";
 import type { DooverAuth } from "../auth/doover-auth.js";
 import type { DooverStatsCollector } from "../client/stats.js";
 import type { DooverClientConfig } from "../http/rest-client.js";
@@ -18,6 +19,81 @@ export type GatewayProvenanceHook = <T>(
 ) => any;
 
 type ListenerSet<K extends keyof GatewayListenerMap> = Set<GatewayListenerMap[K]>;
+
+// A listener belongs in the index only if that exact function was installed
+// in this event's Set. Wrappers, public references and global handlers keep
+// their normal place in the live Set and require ordered dispatch.
+class AggregateListeners<L extends object> extends Set<L> {
+  private channelKeys = new WeakMap<L, string>();
+  private readonly active = new Map<string, L>();
+  private readonly inserted = new WeakMap<L, number>();
+  // Changes on insertion and whenever an existing reference can escape.
+  private order = 0;
+  private indexed = false;
+
+  mark(listener: L, key: string) {
+    this.channelKeys.set(listener, key);
+  }
+
+  private index(listener: L) {
+    this.inserted.set(listener, ++this.order);
+    const key = this.channelKeys.get(listener);
+    if (key !== undefined) this.active.set(key, listener);
+  }
+
+  override add(listener: L): this {
+    if (this.indexed && !this.has(listener)) this.index(listener);
+    return super.add(listener);
+  }
+
+  override delete(listener: L) {
+    if (!super.delete(listener)) return false;
+    const key = this.channelKeys.get(listener);
+    if (key !== undefined && this.active.get(key) === listener) this.active.delete(key);
+    return true;
+  }
+
+  // A diagnostic read or a transport wrapper may keep these objects and
+  // change them in place. Existing listeners must use their original predicates.
+  exposeChannels() {
+    this.active.clear();
+    this.channelKeys = new WeakMap();
+    this.order++;
+  }
+
+  override clear() {
+    super.clear();
+    this.active.clear();
+  }
+
+  dispatch(key: string | undefined, invoke: (listener: L) => void) {
+    // Subscribers are often attached in bulk before the first sync. Only
+    // build an event index once we have a channel update to deliver.
+    if (key === undefined) {
+      this.forEach(invoke);
+      return;
+    }
+    if (!this.indexed) {
+      this.indexed = true;
+      for (const listener of this) this.index(listener);
+    }
+    if (this.size !== this.active.size) {
+      this.forEach(invoke);
+      return;
+    }
+    const listener = this.active.get(key);
+    if (!listener) return;
+    const before = this.order;
+    const position = this.inserted.get(listener)!;
+    invoke(listener);
+    if (this.order === before) return;
+    // Set.forEach also visits additions and reinsertions. If the callback
+    // exposed references, even an existing later listener may match now.
+    this.forEach((current) => {
+      if (this.inserted.get(current)! > position) invoke(current);
+    });
+  }
+}
 
 const RECONNECT_BASE_MS = 1_000;
 const RECONNECT_CAP_MS = 30_000;
@@ -87,12 +163,16 @@ export class GatewayClient {
   private explicitlyDisconnected = false;
   /** Guards against concurrent connect() callers creating duplicate sockets. */
   private opening = false;
-  private listeners: { [K in keyof GatewayListenerMap]: ListenerSet<K> } = {
+  private listeners: {
+    [K in keyof GatewayListenerMap]: K extends "channelSync" | "aggregateUpdate"
+      ? AggregateListeners<GatewayListenerMap[K]>
+      : ListenerSet<K>;
+  } = {
     ready: new Set(),
-    channelSync: new Set(),
+    channelSync: new AggregateListeners<GatewayListenerMap["channelSync"]>(),
     messageCreate: new Set(),
     messageUpdate: new Set(),
-    aggregateUpdate: new Set(),
+    aggregateUpdate: new AggregateListeners<GatewayListenerMap["aggregateUpdate"]>(),
     alarmTrigger: new Set(),
     oneShotMessage: new Set(),
     channelSubscription: new Set(),
@@ -110,6 +190,7 @@ export class GatewayClient {
 
   constructor(private readonly config: DooverClientConfig, auth?: DooverAuth) {
     this.auth = auth ?? null;
+    if (new.target === GatewayClient) registerGateway(this, directRegistration);
     this.installLifecycleListeners();
   }
 
@@ -222,7 +303,7 @@ export class GatewayClient {
   }
 
   subscribe(channel: ChannelRef, options?: { diff_only?: boolean }) {
-    this.subscriptions.set(this.channelKey(channel), {
+    this.subscriptions.set(channelKey(channel), {
       channel,
       diff_only: options?.diff_only ?? false,
     });
@@ -230,6 +311,8 @@ export class GatewayClient {
       this.connectInBackground();
       return;
     }
+    // isConnected() can run transport code. Check send just before it sees the channel.
+    if (!originalMethod(this, "send")) this.exposeChannels();
     this.send({
       op: 12,
       d: {
@@ -241,10 +324,11 @@ export class GatewayClient {
   }
 
   unsubscribe(channel: ChannelRef) {
-    this.subscriptions.delete(this.channelKey(channel));
+    this.subscriptions.delete(channelKey(channel));
     if (!this.isConnected()) {
       return;
     }
+    if (!originalMethod(this, "send")) this.exposeChannels();
     this.send({
       op: 13,
       d: {
@@ -260,7 +344,8 @@ export class GatewayClient {
    * last detach triggers a wire-level unsubscribe.
    */
   subscribeToChannel(channel: ChannelRef, handlers: ChannelHandlers): () => void {
-    const key = this.channelKey(channel);
+    const key = channelKey(channel);
+    const privateChannel = claimInput(this, channel);
     let entry = this.channelRegistry.get(key);
     if (!entry) {
       entry = { handlers: new Set(), cleanup: [] };
@@ -286,6 +371,11 @@ export class GatewayClient {
         entry!.handlers.forEach((h) => h.onAggregate?.(event.aggregate));
       };
 
+      if (privateChannel) {
+        this.listeners.aggregateUpdate.mark(onAggregate, key);
+        this.listeners.channelSync.mark(onChannelSync, key);
+      }
+
       this.on("messageCreate", onMsgCreate);
       this.on("messageUpdate", onMsgUpdate);
       this.on("aggregateUpdate", onAggregate);
@@ -297,6 +387,7 @@ export class GatewayClient {
         () => this.off("channelSync", onChannelSync),
       );
 
+      if (!originalMethod(this, "subscribe")) this.exposeChannels();
       this.subscribe(channel);
     }
 
@@ -309,6 +400,7 @@ export class GatewayClient {
       if (entry!.handlers.size === 0) {
         entry!.cleanup.forEach((fn) => fn());
         this.channelRegistry.delete(key);
+        if (!originalMethod(this, "unsubscribe")) this.exposeChannels();
         this.unsubscribe(channel);
       }
     };
@@ -357,7 +449,13 @@ export class GatewayClient {
 
   /** Snapshot of currently subscribed channels (for debug/inspection). */
   getSubscriptions(): ChannelRef[] {
+    if (this.subscriptions.size) this.exposeChannels();
     return [...this.subscriptions.values()].map((s) => s.channel);
+  }
+
+  private exposeChannels() {
+    this.listeners.aggregateUpdate.exposeChannels();
+    this.listeners.channelSync.exposeChannels();
   }
 
   /**
@@ -408,7 +506,7 @@ export class GatewayClient {
         this.resubscribeAll();
         break;
       case "ChannelSync":
-        this.emit("channelSync", this.stamp(message.d, "channelSync"));
+        this.emitAggregate("channelSync", message.d);
         break;
       case "MessageCreate":
         this.emit("messageCreate", this.stamp(addTimestampToMessage(message.d), "messageCreate"));
@@ -421,7 +519,7 @@ export class GatewayClient {
         );
         break;
       case "AggregateUpdate":
-        this.emit("aggregateUpdate", this.stamp(message.d, "aggregateUpdate"));
+        this.emitAggregate("aggregateUpdate", message.d);
         break;
       case "AlarmTrigger":
         this.emit("alarmTrigger", this.stamp(message.d, "alarmTrigger"));
@@ -467,6 +565,8 @@ export class GatewayClient {
 
   private resubscribeAll() {
     for (const entry of this.subscriptions.values()) {
+      // A Ready listener can install a wrapper before or during replay.
+      if (!originalMethod(this, "subscribe")) this.exposeChannels();
       this.subscribe(entry.channel, { diff_only: entry.diff_only });
     }
   }
@@ -477,6 +577,25 @@ export class GatewayClient {
     }
     this.socket.send(JSON.stringify(payload));
     this.stats?.recordGatewaySent();
+  }
+
+  // Hello/Ready can be followed by one full sync per attached channel.
+  // Keep normal ordered dispatch for mutable references, custom stampers
+  // and global listeners, which can interleave with scoped callbacks.
+  private emitAggregate<K extends "channelSync" | "aggregateUpdate">(
+    name: K,
+    incoming: Parameters<GatewayListenerMap[K]>[0],
+  ) {
+    const standard = !this.provenanceHook || isSdkStamper(this.provenanceHook);
+    const event = this.stamp(incoming, name);
+    const channel = standard ? event?.channel : undefined;
+    const key =
+      typeof channel?.agent_id === "string" && typeof channel.name === "string"
+        ? channelKey(channel)
+        : undefined;
+    this.listeners[name].dispatch(key, (listener) => {
+      (listener as (e: typeof event) => void)(event);
+    });
   }
 
   private emit<K extends keyof GatewayListenerMap>(
@@ -550,8 +669,26 @@ export class GatewayClient {
     }
     this.connectInBackground();
   }
+}
 
-  private channelKey(channel: ChannelRef) {
-    return `${channel.agent_id}/${channel.name}`;
-  }
+function channelKey(channel: ChannelRef) {
+  return `${channel.agent_id}/${channel.name}`;
+}
+
+// Do not invoke a custom getter just to decide whether its registration
+// may escape. A later wrapper can see that object again on Ready or release.
+type WireMethod = "subscribe" | "unsubscribe" | "send" | "subscribeToChannel";
+const proto = GatewayClient.prototype;
+const originals = Object.getOwnPropertyDescriptors(proto);
+
+function originalMethod(gateway: object, name: WireMethod) {
+  return (
+    Object.getPrototypeOf(gateway) === proto &&
+    !Object.prototype.hasOwnProperty.call(gateway, name) &&
+    Object.getOwnPropertyDescriptor(proto, name)?.value === originals[name]?.value
+  );
+}
+
+function directRegistration(gateway: object) {
+  return originalMethod(gateway, "subscribeToChannel");
 }

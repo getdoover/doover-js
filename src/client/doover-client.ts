@@ -1,3 +1,4 @@
+import { sdkStamper } from "../gateway/subscription-input.js";
 import { ServiceReachabilityMonitor, type ServiceReachabilitySource } from "./service-reachability.js";
 import { browserNetworkStatus, type NetworkStatusSource } from "./network-status.js";
 import { AgentsApi } from "../apis/agents-api.js";
@@ -112,7 +113,7 @@ export class DooverClient implements DataClient {
     this.reachability = reachability;
     this.rest = new RestClient(config, this.auth, () => reachability?.requestFailed());
     this.gatewayImpl = new GatewayClient(config, this.auth);
-    this.gatewayImpl.setProvenanceHook((value, ctx) => stamper.stampGatewayEvent(value, ctx));
+    this.gatewayImpl.setProvenanceHook(sdkStamper((value, ctx) => stamper.stampGatewayEvent(value, ctx)));
     this.gateway = this.gatewayImpl;
     this.viewer = new DooverDataProvider({
       rest: this.rest,
