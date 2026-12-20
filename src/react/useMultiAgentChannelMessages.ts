@@ -6,6 +6,7 @@ import {
   type UseInfiniteQueryResult,
 } from "@tanstack/react-query";
 
+import { subscriptionInput } from "../gateway/subscription-input.js";
 import type { MessageStructure } from "../types/common.js";
 import { useDooverClient } from "./context.js";
 
@@ -255,8 +256,9 @@ export function useMultiAgentChannelMessages<TData = unknown>(
   useEffect(() => {
     if (!liveUpdates || agentIds.length === 0) return;
     const offs = agentIds.map((agentId) => {
-      const channel = { agent_id: agentId, name: channelName };
-      return client.gateway.subscribeToChannel(channel, {
+      const gateway = client.gateway;
+      const channel = subscriptionInput(gateway, { agent_id: agentId, name: channelName });
+      return gateway.subscribeToChannel(channel, {
         onMessage: (msg) => prependMessage(msg),
       });
     });

@@ -1,3 +1,4 @@
+import { sdkStamper } from "../gateway/subscription-input.js";
 import { AgentsApi } from "../apis/agents-api.js";
 import { AggregatesApi } from "../apis/aggregates-api.js";
 import { ChannelsApi } from "../apis/channels-api.js";
@@ -123,7 +124,7 @@ export class LocalAgentClient implements DataClient {
 
     this.rest = new RestClient(restConfig); // no auth arg
     this.gatewayImpl = new GatewayClient(restConfig); // no auth arg
-    this.gatewayImpl.setProvenanceHook((value, ctx) => stamper.stampGatewayEvent(value, ctx));
+    this.gatewayImpl.setProvenanceHook(sdkStamper((value, ctx) => stamper.stampGatewayEvent(value, ctx)));
     this.gateway = this.gatewayImpl;
 
     // Real subclients for advertised methods, gated so only allowed methods pass;
