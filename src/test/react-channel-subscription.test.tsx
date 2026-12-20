@@ -144,4 +144,29 @@ describe("live channel subscriptions", () => {
     next.listener().onAggregate?.(reading("current"));
     expect(calls).to.deep.equal(["next"]);
   });
+
+  it("uses the gateway that supplied the channel registration method", () => {
+    const first = fixture();
+    const second = fixture();
+    const one = first.client.gateway;
+    const two = second.client.gateway;
+    let reads = 0;
+    Object.defineProperty(first.client, "gateway", {
+      configurable: true,
+      get: () => (++reads === 1 ? one : two),
+    });
+    function View() {
+      useChannelSubscription({ agentId: "a", channelName: "status" }, {});
+      return null;
+    }
+    const instance = render(
+      <DooverProvider client={first.client}>
+        <View />
+      </DooverProvider>,
+    );
+    expect(first.active.size).to.equal(1);
+    expect(second.active.size).to.equal(0);
+    instance.unmount();
+    expect(first.active.size).to.equal(0);
+  });
 });
