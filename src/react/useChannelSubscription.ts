@@ -1,8 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 import type { Aggregate, JSONValue, MessageStructure } from "../types/common.js";
 import type { ChannelIdentifier } from "../types/viewer.js";
 import { useDooverClient } from "./context.js";
+
+const useCommitEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 export interface ChannelSubscriptionHandlers {
   onMessage?: (message: MessageStructure) => void;
@@ -37,21 +39,35 @@ export function useChannelSubscription(
   handlers: ChannelSubscriptionHandlers,
 ) {
   const client = useDooverClient();
-  const handlersRef = useRef<ChannelSubscriptionHandlers>(handlers);
-  handlersRef.current = handlers;
+  const agentId = identifier?.agentId;
+  const channelName = identifier?.channelName;
+  const committed = useRef({ client, agentId, channelName, handlers });
+
+  // React can render another channel before committing or abandoning a
+  // transition. The active subscription must keep the last committed handlers.
+  useCommitEffect(() => {
+    committed.current = { client, agentId, channelName, handlers };
+  });
 
   useEffect(() => {
-    if (!identifier?.agentId || !identifier?.channelName) return;
-    const channel = { agent_id: identifier.agentId, name: identifier.channelName };
-    const off = client.gateway.subscribeToChannel(channel, {
-      onMessage: (msg) => handlersRef.current.onMessage?.(msg),
-      onMessageUpdate: (msg, rd) => handlersRef.current.onMessageUpdate?.(msg, rd),
-      onAggregate: (agg) => handlersRef.current.onAggregate?.(agg),
+    if (!agentId || !channelName) return;
+    let active = true;
+    function current() {
+      const latest = committed.current;
+      // A channel switch can commit before the old listener detaches.
+      if (active && latest.client === client && latest.agentId === agentId && latest.channelName === channelName) {
+        return latest.handlers;
+      }
+    }
+    const off = client.gateway.subscribeToChannel({ agent_id: agentId, name: channelName }, {
+      onMessage: (msg) => current()?.onMessage?.(msg),
+      onMessageUpdate: (msg, rd) => current()?.onMessageUpdate?.(msg, rd),
+      onAggregate: (agg) => current()?.onAggregate?.(agg),
     });
     void client.gateway.connect();
-    return () => off();
-    // Identifier fields are the real deps; we intentionally leave `handlers`
-    // out because it's read through handlersRef.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, identifier?.agentId, identifier?.channelName]);
+    return () => {
+      active = false;
+      off();
+    };
+  }, [client, agentId, channelName]);
 }
