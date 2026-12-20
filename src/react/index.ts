@@ -136,7 +136,8 @@ export {
   useAgentSecrets,
   useCreateSecret,
   useUpdateSecret,
-  useRotateSecret,
+  useSetSecretValue,
+  useDeleteSecret,
   agentSecretsQueryKey,
 } from "./useAgentSecrets.js";
 

@@ -35,9 +35,9 @@ export function useAgentSecrets(
   });
 }
 
-function useSecretMutation<V>(
+function useSecretMutation<V, R>(
   agentId: string | undefined,
-  mutationFn: (secrets: SecretsApiLike, agentId: string, vars: V) => Promise<Secret>,
+  mutationFn: (secrets: SecretsApiLike, agentId: string, vars: V) => Promise<R>,
 ) {
   const client = useDooverClient();
   const queryClient = useQueryClient();
@@ -55,7 +55,7 @@ export function useCreateSecret(agentId: string | undefined) {
   );
 }
 
-/** Change a secret's description or disable/enable it. */
+/** Change a secret's description. */
 export function useUpdateSecret(agentId: string | undefined) {
   return useSecretMutation(
     agentId,
@@ -67,8 +67,12 @@ export function useUpdateSecret(agentId: string | undefined) {
 }
 
 /** Store a new value as the next version. */
-export function useRotateSecret(agentId: string | undefined) {
+export function useSetSecretValue(agentId: string | undefined) {
   return useSecretMutation(agentId, (s, id, vars: { name: string; value: string }) =>
-    s.rotateSecret(id, vars.name, vars.value),
+    s.setSecretValue(id, vars.name, vars.value),
   );
+}
+
+export function useDeleteSecret(agentId: string | undefined) {
+  return useSecretMutation(agentId, (s, id, name: string) => s.deleteSecret(id, name));
 }

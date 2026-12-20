@@ -421,14 +421,16 @@ describe("SecretsApi", () => {
     const rest = makeRestStub();
     const api = new SecretsApi(rest);
     await api.createSecret("a1", { name: "ftp pw", value: "s3cret" });
-    await api.updateSecret("a1", "ftp pw", { disabled: true });
-    await api.rotateSecret("a1", "ftp pw", "n3w");
+    await api.updateSecret("a1", "ftp pw", { description: "FTP" });
+    await api.setSecretValue("a1", "ftp pw", "n3w");
     await api.readSecretValue("a1", "ftp pw");
+    await api.deleteSecret("a1", "ftp pw");
     expect(rest.calls).to.deep.equal([
       { method: "post", args: ["/agents/a1/secrets", { name: "ftp pw", value: "s3cret" }] },
-      { method: "patch", args: ["/agents/a1/secrets/ftp%20pw", { disabled: true }] },
+      { method: "patch", args: ["/agents/a1/secrets/ftp%20pw", { description: "FTP" }] },
       { method: "put", args: ["/agents/a1/secrets/ftp%20pw/value", { value: "n3w" }] },
       { method: "get", args: ["/agents/a1/secrets/ftp%20pw/value"] },
+      { method: "delete", args: ["/agents/a1/secrets/ftp%20pw"] },
     ]);
   });
 });

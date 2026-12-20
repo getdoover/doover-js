@@ -6,10 +6,9 @@ export interface Secret {
   agent_id: string;
   name: string;
   description: string | null;
-  kind: SecretKind;
+  kind?: SecretKind;
   version: number;
-  disabled: boolean;
-  created_by: string | null;
+  created_by: string;
   /** Unix ms. */
   created_at: number;
   updated_at: number;
@@ -18,13 +17,11 @@ export interface Secret {
 export interface CreateSecretInput {
   name: string;
   value: string;
-  kind?: SecretKind;
   description?: string;
 }
 
 export interface UpdateSecretInput {
   description?: string;
-  disabled?: boolean;
 }
 
 export interface SecretValue {
@@ -65,8 +62,12 @@ export class SecretsApi {
     return this.rest.patch<Secret>(secretPath(agentId, name), input);
   }
 
+  deleteSecret(agentId: string, name: string): Promise<void> {
+    return this.rest.delete<void>(secretPath(agentId, name));
+  }
+
   /** Store a new value as the next version. */
-  rotateSecret(agentId: string, name: string, value: string): Promise<Secret> {
+  setSecretValue(agentId: string, name: string, value: string): Promise<Secret> {
     return this.rest.put<Secret>(`${secretPath(agentId, name)}/value`, { value });
   }
 
