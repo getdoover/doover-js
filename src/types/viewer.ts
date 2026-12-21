@@ -89,6 +89,8 @@ export interface GetAgentsOptions {
   includeArchived?: boolean;
   includeOrganisations?: boolean;
   includeUsers?: boolean;
+  /** Integrations on their own agents, as agents of type `integration`. */
+  includeIntegrations?: boolean;
   /**
    * When `true`, normalized organisations and users are appended into the
    * canonical `agents` list (and mirrored to `results` / `count`). Defaults

@@ -361,6 +361,8 @@ export class AgentsApi {
     if (agentOptions?.includeOrganisations)
       query["include-organisations"] = true;
     if (agentOptions?.includeUsers) query["include-users"] = true;
+    if (agentOptions?.includeIntegrations)
+      query["include-integrations"] = true;
 
     const raw = await this.rest.request<AgentsResponse>({
       path: "/agents/",
