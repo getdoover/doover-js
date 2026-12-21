@@ -338,6 +338,18 @@ describe("AgentsApi listAgents", () => {
     expect(req.query).to.deep.equal({ "include-archived": true });
   });
 
+  it("asks for integrations when requested", async () => {
+    const rest = makeRestStub();
+    const api = new AgentsApi(rest, "https://control.example.com");
+    rest.request = ((...args: unknown[]) => {
+      rest.calls.push({ method: "request", args });
+      return Promise.resolve({ agents: [] });
+    }) as unknown as RestClient["request"];
+    await api.listAgents({ includeIntegrations: true });
+    const req = rest.calls[0]!.args[0] as { query?: Record<string, boolean> };
+    expect(req.query).to.deep.equal({ "include-integrations": true });
+  });
+
   it("normalises agent entries and merges organisations/users when requested", async () => {
     const rest = makeRestStub();
     rest.request = ((..._args: unknown[]) =>
