@@ -25,13 +25,14 @@ function secretsOf(client: DataClient): SecretsApiLike {
 /** Secret metadata for an agent (never the values). */
 export function useAgentSecrets(
   agentId: string | undefined,
-  options?: { enabled?: boolean },
+  options?: { enabled?: boolean; inherited?: boolean },
 ): UseQueryResult<Secret[]> {
   const client = useDooverClient();
+  const inherited = options?.inherited ?? false;
   return useQuery({
-    queryKey: agentSecretsQueryKey(agentId),
+    queryKey: [...agentSecretsQueryKey(agentId), { inherited }],
     enabled: (options?.enabled ?? true) && Boolean(agentId),
-    queryFn: () => secretsOf(client).listSecrets(agentId as string),
+    queryFn: () => secretsOf(client).listSecrets(agentId as string, { inherited }),
   });
 }
 

@@ -46,8 +46,15 @@ export function isSecretReference(value: unknown): value is SecretReference {
 export class SecretsApi {
   constructor(private readonly rest: RestClient) {}
 
-  listSecrets(agentId: string): Promise<Secret[]> {
-    return this.rest.get<Secret[]>(`/agents/${agentId}/secrets`);
+  /**
+   * `inherited`: also the secrets of the groups above the agent, which it may
+   * use but not read.
+   */
+  listSecrets(agentId: string, options?: { inherited?: boolean }): Promise<Secret[]> {
+    return this.rest.get<Secret[]>(
+      `/agents/${agentId}/secrets`,
+      options?.inherited ? { inherited: true } : undefined,
+    );
   }
 
   getSecret(agentId: string, name: string): Promise<Secret> {
