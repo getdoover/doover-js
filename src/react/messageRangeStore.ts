@@ -1,4 +1,5 @@
 import type { MessageStructure } from "../types/common.js";
+import { snowflakeTimestamp } from "../utils/snowflake.js";
 
 /**
  * A per-channel cache of *proven-complete* id ranges.
@@ -98,7 +99,7 @@ export class ChannelRangeStore {
     const messages = sortById(page);
     const atStart = messages.length < limit;
     const lo = messages.length > 0 ? idOf(messages[0]) : before;
-    const live = timestampOf(before) >= at - LIVE_PROOF_TOLERANCE_MS;
+    const live = snowflakeTimestamp(before) >= at - LIVE_PROOF_TOLERANCE_MS;
 
     this.merge({ lo, hi: before, atStart, live, messages });
   }
@@ -174,13 +175,6 @@ export class ChannelRangeStore {
 
     this.segments = [...rest, merged].sort((a, b) => (a.lo < b.lo ? -1 : a.lo > b.lo ? 1 : 0));
   }
-}
-
-const SNOWFLAKE_EPOCH_MS = 1735689600000n;
-
-/** Epoch ms encoded in a snowflake, without going through the string round-trip. */
-function timestampOf(id: bigint) {
-  return Number((id >> 22n) + SNOWFLAKE_EPOCH_MS);
 }
 
 const stores = new Map<string, ChannelRangeStore>();

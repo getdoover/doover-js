@@ -18,16 +18,22 @@ describe("snowflake utilities", () => {
     expect(id).to.match(/^\d+$/);
   });
 
-  it("floors a pre-epoch time at the oldest addressable id", () => {
-    // Ids are unsigned; the API rejects a negative one outright and fails the whole
-    // request, so a caller reaching further back than 2025-01-01 gets the epoch.
-    expect(generateSnowflakeIdAtTime(new Date("2023-11-18T02:58:19.326Z"))).to.equal(
-      "0",
-    );
-    expect(generateSnowflakeIdAtTime(new Date("2025-01-01T00:00:00.000Z"))).to.equal(
-      "0",
-    );
-    expect(generateSnowflakeIdAtTime(new Date(0))).to.equal("0");
+  it("uses the 14-digit layout before 2025-01-02, sorted below current ids", () => {
+    const times = [
+      new Date(0),
+      new Date("2023-11-18T02:58:19.326Z"),
+      new Date("2025-01-01T23:59:59.999Z"),
+      new Date("2025-01-02T00:00:00.000Z"),
+    ];
+    const ids = times.map((t) => generateSnowflakeIdAtTime(t));
+    ids.forEach((id, i) => expect(extractSnowflakeId(id).timestamp).to.equal(times[i].getTime()));
+    expect(ids.slice(0, 3).every((id) => id.length === 14)).to.equal(true);
+    expect(ids[3].length).to.be.greaterThan(14);
+    for (let i = 1; i < ids.length; i++) {
+      expect(BigInt(ids[i - 1]) < BigInt(ids[i])).to.equal(true);
+    }
+    // Ids are unsigned, so anything before 1970 clamps to the oldest one.
+    expect(generateSnowflakeIdAtTime(new Date(-1000))).to.equal(ids[0]);
   });
 
   it("rejects an invalid time rather than emitting a garbage id", () => {

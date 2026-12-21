@@ -8,6 +8,7 @@ import {
 
 import { subscriptionInput } from "../gateway/subscription-input.js";
 import type { MessageStructure } from "../types/common.js";
+import { generateSnowflakeIdAtTime, snowflakeTimestamp } from "../utils/snowflake.js";
 import { useDooverClient } from "./context.js";
 
 /**
@@ -17,9 +18,6 @@ import { useDooverClient } from "./context.js";
  * read as a series of these, newest first.
  */
 export const MULTI_AGENT_MAX_WINDOW_MS = 7 * 24 * 60 * 60 * 1000 - 60_000;
-
-/** The window above as a snowflake-id delta (ids carry ms in bits 22+). */
-const MAX_WINDOW_ID_SPAN = BigInt(MULTI_AGENT_MAX_WINDOW_MS) << 22n;
 
 export function multiAgentChannelMessagesQueryKey(
   channelName: string,
@@ -149,7 +147,9 @@ interface PageParam {
 
 /** The window ending at `before`, reaching back no further than `after`. */
 function windowEndingAt(before: string, after: string) {
-  const start = BigInt(before) - MAX_WINDOW_ID_SPAN;
+  const start = BigInt(
+    generateSnowflakeIdAtTime(snowflakeTimestamp(before) - MULTI_AGENT_MAX_WINDOW_MS),
+  );
   const floor = BigInt(after);
   return {
     windowBefore: before,
@@ -274,7 +274,7 @@ export function useMultiAgentChannelMessages<TData = unknown>(
   const windowed =
     after !== undefined &&
     initialBefore !== undefined &&
-    BigInt(initialBefore) - BigInt(after) > MAX_WINDOW_ID_SPAN;
+    snowflakeTimestamp(initialBefore) - snowflakeTimestamp(after) > MULTI_AGENT_MAX_WINDOW_MS;
 
   const query = useInfiniteQuery<Page<TData>, Error, InfiniteData<Page<TData>>, typeof key, PageParam>({
     queryKey: key,
